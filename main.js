@@ -21,8 +21,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const TOTAL_FRAMES = 111;
   const isMobile = window.innerWidth < 768;
   const frameDir = isMobile ? 'assets/dive-m/' : 'assets/dive/';
-  const frameImages = [];
+  const frameImages = new Array(TOTAL_FRAMES);
   let loadedFrames = 0;
+  // Intro cukup menunggu beberapa frame awal; sisanya dimuat di belakang layar.
+  const READY_FRAMES = 15;
+  let readyFramesLoaded = 0;
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let introDismissed = false;
 
   const canvas = document.getElementById('diveCanvas');
@@ -83,8 +87,15 @@ document.addEventListener('DOMContentLoaded', () => {
       requestAnimationFrame(() => {
         isRenderPending = false;
         lastRenderedIndex = currentFrameIndex;
-        const img = frameImages[currentFrameIndex];
-        if (img) renderCanvasFrame(img);
+        // Kalau frame ini belum selesai dimuat, pakai frame terdekat sebelumnya yang sudah siap.
+        for (let k = currentFrameIndex; k >= 0; k--) {
+          const img = frameImages[k];
+          if (img && img.complete && img.naturalWidth) {
+            renderCanvasFrame(img);
+            if (k !== currentFrameIndex) lastRenderedIndex = -1;
+            break;
+          }
+        }
       });
     }
   }
@@ -103,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (introDismissed) return;
     const elapsed = performance.now() - loadStartTime;
     const timeProgress = Math.min(100, (elapsed / MIN_ANIM_DURATION) * 100);
-    const assetProgress = Math.min(100, (loadedFrames / TOTAL_FRAMES) * 100);
+    const assetProgress = Math.min(100, (readyFramesLoaded / READY_FRAMES) * 100);
 
     const target = Math.min(timeProgress, assetProgress);
 
@@ -116,7 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
       loaderFill.style.width = `${visualProgress.toFixed(1)}%`;
     }
 
-    if (loadedFrames >= TOTAL_FRAMES && visualProgress >= 99 && elapsed >= MIN_ANIM_DURATION) {
+    if (readyFramesLoaded >= READY_FRAMES && visualProgress >= 99 && elapsed >= MIN_ANIM_DURATION) {
       if (loaderFill) loaderFill.style.width = '100%';
       setTimeout(runIntroDismiss, 180);
     } else {
@@ -124,34 +135,52 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  for (let i = 1; i <= TOTAL_FRAMES; i++) {
+  function loadFrame(i) {
     const img = new Image();
-    const num = padZero(i, 3);
-    img.src = `${frameDir}f_${num}.webp`;
-    img.onload = () => {
+    img.decoding = 'async';
+    const done = () => {
       loadedFrames++;
-      if (i === 1) {
-        requestFrameRender(0);
+      if (i <= READY_FRAMES) {
+        readyFramesLoaded++;
+        if (readyFramesLoaded === READY_FRAMES) loadRemainingFrames();
       }
     };
-    img.onerror = () => {
-      loadedFrames++;
+    img.onload = () => {
+      done();
+      if (i === 1) requestFrameRender(0);
+      // Frame yang sedang dibutuhkan scroll baru selesai dimuat: gambar ulang.
+      if (i - 1 <= currentFrameIndex) {
+        lastRenderedIndex = -1;
+        requestFrameRender(currentFrameIndex);
+      }
     };
-    frameImages.push(img);
+    img.onerror = done;
+    img.src = `${frameDir}f_${padZero(i, 3)}.webp`;
+    frameImages[i - 1] = img;
   }
+
+  let remainingStarted = false;
+  function loadRemainingFrames() {
+    if (remainingStarted) return;
+    remainingStarted = true;
+    for (let i = READY_FRAMES + 1; i <= TOTAL_FRAMES; i++) loadFrame(i);
+  }
+
+  for (let i = 1; i <= READY_FRAMES; i++) loadFrame(i);
 
   animLoopId = requestAnimationFrame(updateVisualProgress);
 
   setTimeout(() => {
     if (!introDismissed) {
       if (loaderFill) loaderFill.style.width = '100%';
+      loadRemainingFrames();
       runIntroDismiss();
     }
   }, 20000);
 
   if (cloudLoader) {
     cloudLoader.addEventListener('click', () => {
-      if (loadedFrames >= TOTAL_FRAMES && !introDismissed) {
+      if (readyFramesLoaded >= READY_FRAMES && !introDismissed) {
         if (loaderFill) loaderFill.style.width = '100%';
         runIntroDismiss();
       }
@@ -160,7 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function initAmbientClouds() {
     const cloudsContainer = document.getElementById('heroSkyClouds');
-    if (!cloudsContainer || !window.gsap) return;
+    if (!cloudsContainer || !window.gsap || prefersReducedMotion) return;
     cloudsContainer.innerHTML = '';
 
     const isMobile = window.innerWidth < 768;
@@ -239,6 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function initLightParticles() {
+    if (prefersReducedMotion) return;
     const lightContainer = document.getElementById('heroLightParticles');
     if (!lightContainer || !window.gsap) return;
     lightContainer.innerHTML = '';
@@ -672,163 +702,6 @@ document.addEventListener('DOMContentLoaded', () => {
     ScrollTrigger.refresh();
   }
 
-  const coverflowStage = document.getElementById('coverflowStage');
-  const cfCards = Array.from(document.querySelectorAll('.coverflow-card'));
-  const cfPrevBtn = document.getElementById('cfPrevBtn');
-  const cfNextBtn = document.getElementById('cfNextBtn');
-  const cfDotsContainer = document.getElementById('cfDots');
-
-  let activeCfIndex = 0;
-  const totalCfCards = cfCards.length;
-
-  if (cfDotsContainer && totalCfCards > 0) {
-    cfDotsContainer.innerHTML = '';
-    cfCards.forEach((_, idx) => {
-      const dot = document.createElement('div');
-      dot.className = `cf-dot ${idx === activeCfIndex ? 'is-active' : ''}`;
-      dot.addEventListener('click', () => updateCoverflow(idx));
-      cfDotsContainer.appendChild(dot);
-    });
-  }
-
-  const updateCoverflow = (targetIdx) => {
-    activeCfIndex = (targetIdx + totalCfCards) % totalCfCards;
-
-    const isMobile = window.innerWidth <= 768;
-    const xStep = isMobile ? 180 : 270;
-    const zStep = isMobile ? 120 : 150;
-    const rotY = isMobile ? 24 : 32;
-
-    cfCards.forEach((card, idx) => {
-      let offset = idx - activeCfIndex;
-
-      if (offset > totalCfCards / 2) offset -= totalCfCards;
-      if (offset < -totalCfCards / 2) offset += totalCfCards;
-
-      if (offset === 0) {
-        
-        card.style.transform = `translateX(0px) translateZ(40px) rotateY(0deg) scale(1.03)`;
-        card.style.opacity = '1';
-        card.style.zIndex = '30';
-        card.style.filter = 'none';
-        card.classList.add('is-active');
-      } else if (offset === -1) {
-        
-        card.style.transform = `translateX(-${xStep}px) translateZ(-${zStep}px) rotateY(${rotY}deg) scale(0.88)`;
-        card.style.opacity = '0.82';
-        card.style.zIndex = '20';
-        card.style.filter = 'brightness(0.92)';
-        card.classList.remove('is-active');
-      } else if (offset === 1) {
-        
-        card.style.transform = `translateX(${xStep}px) translateZ(-${zStep}px) rotateY(-${rotY}deg) scale(0.88)`;
-        card.style.opacity = '0.82';
-        card.style.zIndex = '20';
-        card.style.filter = 'brightness(0.92)';
-        card.classList.remove('is-active');
-      } else if (offset <= -2) {
-        
-        card.style.transform = `translateX(-${xStep * 1.75}px) translateZ(-${zStep * 2}px) rotateY(${rotY * 1.3}deg) scale(0.74)`;
-        card.style.opacity = '0.45';
-        card.style.zIndex = '10';
-        card.style.filter = 'brightness(0.8)';
-        card.classList.remove('is-active');
-      } else {
-        
-        card.style.transform = `translateX(${xStep * 1.75}px) translateZ(-${zStep * 2}px) rotateY(-${rotY * 1.3}deg) scale(0.74)`;
-        card.style.opacity = '0.45';
-        card.style.zIndex = '10';
-        card.style.filter = 'brightness(0.8)';
-        card.classList.remove('is-active');
-      }
-    });
-
-    if (cfDotsContainer) {
-      const dots = Array.from(cfDotsContainer.children);
-      dots.forEach((dot, idx) => {
-        dot.classList.toggle('is-active', idx === activeCfIndex);
-      });
-    }
-  };
-
-  cfCards.forEach((card, idx) => {
-    card.addEventListener('click', (e) => {
-      
-      if (e.target.closest('a') || e.target.closest('button')) return;
-      updateCoverflow(idx);
-    });
-  });
-
-  let cfAutoTimer = null;
-  const startCfAutoSlide = () => {
-    stopCfAutoSlide();
-    cfAutoTimer = setInterval(() => {
-      updateCoverflow(activeCfIndex + 1);
-    }, 5000);
-  };
-  const stopCfAutoSlide = () => {
-    if (cfAutoTimer) {
-      clearInterval(cfAutoTimer);
-      cfAutoTimer = null;
-    }
-  };
-
-  if (cfPrevBtn) {
-    cfPrevBtn.addEventListener('click', () => {
-      stopCfAutoSlide();
-      updateCoverflow(activeCfIndex - 1);
-      startCfAutoSlide();
-    });
-  }
-  if (cfNextBtn) {
-    cfNextBtn.addEventListener('click', () => {
-      stopCfAutoSlide();
-      updateCoverflow(activeCfIndex + 1);
-      startCfAutoSlide();
-    });
-  }
-
-  if (coverflowStage) {
-    coverflowStage.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') {
-        stopCfAutoSlide();
-        updateCoverflow(activeCfIndex - 1);
-        startCfAutoSlide();
-      }
-      if (e.key === 'ArrowRight') {
-        stopCfAutoSlide();
-        updateCoverflow(activeCfIndex + 1);
-        startCfAutoSlide();
-      }
-    });
-
-    let touchStartX = 0;
-    coverflowStage.addEventListener('touchstart', (e) => {
-      if (e.touches && e.touches[0]) {
-        touchStartX = e.touches[0].clientX;
-        stopCfAutoSlide();
-      }
-    }, { passive: true });
-
-    coverflowStage.addEventListener('touchend', (e) => {
-      if (e.changedTouches && e.changedTouches[0]) {
-        const touchEndX = e.changedTouches[0].clientX;
-        const diffX = touchEndX - touchStartX;
-        if (Math.abs(diffX) > 45) {
-          if (diffX < 0) updateCoverflow(activeCfIndex + 1);
-          else updateCoverflow(activeCfIndex - 1);
-        }
-        startCfAutoSlide();
-      }
-    }, { passive: true });
-
-    coverflowStage.addEventListener('mouseenter', stopCfAutoSlide);
-    coverflowStage.addEventListener('mouseleave', startCfAutoSlide);
-
-    startCfAutoSlide();
-  }
-
-  updateCoverflow(0);
 
   const orbitWrap = document.getElementById('orbitSystem') || document.querySelector('.orbit-system-wrap');
   const ringInner = document.getElementById('ringInner');
@@ -951,6 +824,33 @@ document.addEventListener('DOMContentLoaded', () => {
     eduAnimItems.forEach(el => eduObserver.observe(el));
   }
 
+  // Menu hamburger untuk layar HP
+  const navMenuToggle = document.getElementById('navMenuToggle');
+  const mobileMenu = document.getElementById('mobileMenu');
+  if (navMenuToggle && mobileMenu) {
+    const setMenuOpen = (open) => {
+      navMenuToggle.setAttribute('aria-expanded', String(open));
+      navMenuToggle.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
+      navMenuToggle.classList.toggle('is-open', open);
+      mobileMenu.hidden = !open;
+      requestAnimationFrame(() => mobileMenu.classList.toggle('is-open', open));
+    };
+    navMenuToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setMenuOpen(navMenuToggle.getAttribute('aria-expanded') !== 'true');
+    });
+    mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenuOpen(false)));
+    document.addEventListener('click', (e) => {
+      if (!mobileMenu.hidden && !mobileMenu.contains(e.target)) setMenuOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !mobileMenu.hidden) { setMenuOpen(false); navMenuToggle.focus(); }
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 768 && !mobileMenu.hidden) setMenuOpen(false);
+    });
+  }
+
   const navLinks = Array.from(document.querySelectorAll('.nav-link'));
   const navIndicator = document.getElementById('navIndicator');
 
@@ -1009,12 +909,10 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('resize', () => {
     const active = document.querySelector('.nav-link.is-active') || navLinks[0];
     moveIndicator(active);
-    if (typeof updateCoverflow === 'function') {
-      updateCoverflow(activeCfIndex);
-    }
   });
 
-  const navSectionIds = ['home', 'portofolio', 'tech', 'sertifikat', 'experience', 'pendidikan', 'contact'];
+  const navSectionIds = ['home', 'portofolio', 'tech', 'sertifikat', 'experience', 'pendidikan', 'contact']
+    .filter(id => { const el = document.getElementById(id); return el && !el.hidden; });
 
   const handleScrollSpy = () => {
     
@@ -1060,7 +958,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isSwapped = false;
 
     let armorAmbientFloat = null;
-    if (window.gsap) {
+    if (window.gsap && !prefersReducedMotion) {
       armorAmbientFloat = gsap.to(armorWrapper, {
         y: -7,
         duration: 3.2,
@@ -1168,99 +1066,194 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  const modalOverlay = document.getElementById('modalOverlay');
-  const modalCloseBtn = document.getElementById('modalCloseBtn');
-  const modalContentArea = document.getElementById('modalContentArea');
-  const modalButtons = document.querySelectorAll('.btn-open-modal');
-
-  const modalDetails = {
-    'smart-presence': {
-      title: 'Smart Presence System (Face Recognition)',
-      sub: 'Python • OpenCV • FaceNet • SQLite',
-      body: '<p>Sistem presensi mutakhir yang memanfaatkan deep learning face embedding untuk mengenali identitas mahasiswa/karyawan secara nirsentuh dalam waktu di bawah 120 milidetik.</p><ul><li>Model ekstraksi fitur berbasis FaceNet dengan cosine similarity matching.</li><li>Anti-spoofing liveness check untuk menangkal foto atau layar ponsel.</li><li>Penyimpanan presensi real-time terintegrasi ke SQLite dengan log absensi otomatis.</li></ul>'
+  // ===== Lapisan Tanah: detail proyek, preview hover, salin email, reveal, depth gauge =====
+  const projectDetails = {
+    watched: {
+      title: 'Watched ✦ (ReviewIn)',
+      sub: 'Flutter · Dart · SQLite',
+      body: '<p>Aplikasi pencatat tontonan film dan serial berbasis Flutter dengan antarmuka gelap.</p><ul><li>Pencatatan film/serial dan rating pribadi.</li><li>Katalog personal yang tersimpan lokal di perangkat lewat SQLite (sqflite).</li><li>UI gelap modern yang nyaman dipakai lama.</li></ul>',
+      url: 'https://github.com/RhaDar12/watched'
     },
-    'inventory-pos': {
-      title: 'Inventory & Point of Sales (POS)',
-      sub: 'Python • PyQt • SQLite • Data Analysis',
-      body: '<p>Aplikasi desktop kasir dan manajemen pergudangan komprehensif untuk UMKM dengan visualisasi grafik penjualan dan barcode scanner otomatis.</p><ul><li>Dashboard analitik laba rugi real-time dengan charting otomatis.</li><li>Peringatan stok minimum dan manajemen faktur supplier terstruktur.</li><li>Export laporan akuntansi ke format PDF & Excel instan.</li></ul>'
+    roblox: {
+      title: 'Roblox Experience & Gamepass Bot',
+      sub: 'Discord.js · Node.js · Roblox API',
+      body: '<p>Bot Discord untuk komunitas pengembang Roblox yang menarik data langsung dari API resmi Roblox.</p><ul><li>Inspect Place ID dan Universe ID sebuah game.</li><li>Render avatar 3D dan info jumlah pemain aktif.</li><li>Katalog gamepass lengkap dengan auto-pagination.</li></ul>',
+      url: 'https://github.com/RhaDar12/roblox-discord-bot'
     },
-    'security-scanner': {
-      title: 'Multi-Tool Security Scanner & Audit',
-      sub: 'Python • AsyncIO • Sockets • Network Security',
-      body: '<p>Toolkit analisis keandalan jaringan berkinerja tinggi untuk mengaudit celah konfigurasi port terbuka, SSL cert expiry, dan header web security.</p><ul><li>Multi-threaded port scanning asynchronous berbasis socket Python.</li><li>Analisis kepatuhan HTTP security headers (CSP, HSTS, X-Frame-Options).</li><li>Output log terperinci siap audit format JSON dan Markdown.</li></ul>'
+    jenny: {
+      title: 'Jenny Tools — MCP Server',
+      sub: 'Python · MCP SDK · Automation',
+      body: '<p>Server Model Context Protocol (MCP) lokal berbasis Python (stdio) yang memberi agen AI akses ke komputer Windows.</p><ul><li>Otomasi browser, screenshot, dan OCR.</li><li>Manipulasi clipboard.</li><li>Integrasi GitHub dan Roblox Studio.</li></ul>',
+      url: 'https://github.com/RhaDar12/jenny-mcp-server'
     },
-    'dart-flutter': {
-      title: 'Sertifikat: Memulai Pemrograman Dart & Flutter',
-      sub: 'Dicoding Indonesia • Verifikasi Kompetensi',
-      body: '<p>Sertifikat kelulusan kurikulum resmi Dicoding Indonesia mencakup penguasaan sintaks bahasa Dart, arsitektur Stateless/Stateful Widgets Flutter, asinkronisasi Future & Streams, serta integrasi API eksternal.</p>'
-    },
-    'javascript': {
-      title: 'Sertifikat: Belajar Dasar Pemrograman JavaScript',
-      sub: 'Dicoding Indonesia • Verifikasi Kompetensi',
-      body: '<p>Sertifikasi penguasaan fondasi JavaScript ES6+, Functional Programming, OOP Prototype, penanganan asinkron dengan Promise & Async/Await, dan modularisasi Node.js modern.</p>'
-    },
-    'database': {
-      title: 'Kredensial: Basis Data & Arsitektur Sistem Informasi',
-      sub: 'Universitas Pamulang • Fakultas Ilmu Komputer',
-      body: '<p>Pencapaian akademik unggulan dalam perancangan basis data relasional: normalisasi 1NF hingga 3NF, ERD kompleks, agregasi SQL tingkat lanjut, indexing, dan transaksi ACID.</p>'
+    aiagent: {
+      title: 'Ai-Agent-Tools',
+      sub: 'Shell · Python · Workflows',
+      body: '<p>Kumpulan perkakas dan skrip otomasi untuk mendukung alur kerja agen AI.</p><ul><li>Orkestrasi agen dan testing endpoint LLM.</li><li>Integrasi pipeline otomatis dan manajemen sistem.</li><li>Otomasi skrip harian di lingkungan Windows.</li></ul>',
+      url: 'https://github.com/RhaDar12/Ai-Agent-Tools'
     }
   };
 
-  modalButtons.forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const modalKey = btn.getAttribute('data-modal');
-      const data = modalDetails[modalKey] || {
-        title: 'Detail Informasi',
-        sub: 'Portofolio Rhafadarma Nakaula',
-        body: '<p>Informasi detail untuk item ini sedang disiapkan.</p>'
-      };
+  const modalOverlay = document.getElementById('projectModal');
+  const modalCloseBtn = document.getElementById('modalCloseBtn');
+  const modalContentArea = document.getElementById('modalContentArea');
+  let modalReturnFocus = null;
 
-      if (modalContentArea) {
-        modalContentArea.innerHTML = `
-          <h3>${data.title}</h3>
-          <div class="modal-sub">${data.sub}</div>
-          ${data.body}
-        `;
-      }
-
-      if (modalOverlay) {
-        modalOverlay.classList.add('is-active');
-      }
+  const openProjectModal = (key, trigger) => {
+    const data = projectDetails[key];
+    if (!data || !modalOverlay || !modalContentArea) return;
+    modalContentArea.innerHTML = `
+      <p class="modal-kicker">Detail proyek</p>
+      <h3 id="projectModalTitle">${data.title}</h3>
+      <div class="modal-sub">${data.sub}</div>
+      ${data.body}
+      <a class="modal-gh" href="${data.url}" target="_blank" rel="noopener noreferrer">Buka di GitHub ↗</a>`;
+    modalReturnFocus = trigger || null;
+    modalOverlay.hidden = false;
+    requestAnimationFrame(() => {
+      modalOverlay.classList.add('is-active');
+      // tunggu overlay terlihat dulu, baru pindahkan fokus ke tombol tutup
+      setTimeout(() => { if (modalCloseBtn) modalCloseBtn.focus(); }, 60);
     });
-  });
-
-  const closeModal = () => {
-    if (modalOverlay) modalOverlay.classList.remove('is-active');
+    document.documentElement.style.overflow = 'hidden';
   };
 
+  const closeModal = () => {
+    if (!modalOverlay || modalOverlay.hidden) return;
+    modalOverlay.classList.remove('is-active');
+    document.documentElement.style.overflow = '';
+    setTimeout(() => { modalOverlay.hidden = true; }, 250);
+    if (modalReturnFocus) modalReturnFocus.focus();
+  };
+
+  document.querySelectorAll('[data-open-project]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openProjectModal(btn.getAttribute('data-open-project'), btn);
+    });
+  });
   if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeModal);
   if (modalOverlay) {
-    modalOverlay.addEventListener('click', (e) => {
-      if (e.target === modalOverlay) closeModal();
+    modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+  // Preview kecil yang mengikuti kursor saat hover baris proyek (desktop saja)
+  const projPreview = document.getElementById('projPreview');
+  const ppIcon = document.getElementById('ppIcon');
+  const ppCat = document.getElementById('ppCat');
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (projPreview && finePointer) {
+    let px = 0, py = 0, tx = 0, ty = 0, rafId = null;
+    const follow = () => {
+      px += (tx - px) * 0.18; py += (ty - py) * 0.18;
+      projPreview.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+      rafId = Math.abs(tx - px) + Math.abs(ty - py) > 0.5 ? requestAnimationFrame(follow) : null;
+    };
+    document.querySelectorAll('.proj-row').forEach((row) => {
+      row.addEventListener('mouseenter', (e) => {
+        if (ppIcon) { ppIcon.src = row.dataset.icon; }
+        if (ppCat) ppCat.textContent = row.dataset.cat || '';
+        projPreview.style.setProperty('--pp-accent', row.dataset.accent || '#a3e635');
+        tx = px = e.clientX + 28; ty = py = e.clientY - 90;
+        projPreview.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+        projPreview.classList.add('is-visible');
+      });
+      row.addEventListener('mousemove', (e) => {
+        tx = e.clientX + 28; ty = e.clientY - 90;
+        if (!rafId) rafId = requestAnimationFrame(follow);
+      });
+      row.addEventListener('mouseleave', () => projPreview.classList.remove('is-visible'));
     });
   }
 
+  // Salin email + toast
   const toast = document.getElementById('toastPopup');
   const toastMessage = document.getElementById('toastMessage');
-
+  let toastTimer = null;
   window.showToast = (msg) => {
     if (!toast || !toastMessage) return;
     toastMessage.textContent = msg;
     toast.classList.add('is-visible');
-    setTimeout(() => {
-      toast.classList.remove('is-visible');
-    }, 3200);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 3000);
   };
-
-  document.querySelectorAll('.btn-copy-contact').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const val = btn.getAttribute('data-copy') || 'rhafadarmanakaula@gmail.com';
-      navigator.clipboard.writeText(val).then(() => {
-        window.showToast(`Berhasil disalin: ${val}`);
-      });
+  const copyEmailBtn = document.getElementById('copyEmailBtn');
+  if (copyEmailBtn) {
+    copyEmailBtn.addEventListener('click', () => {
+      const email = copyEmailBtn.dataset.email;
+      const done = () => window.showToast(`Email ${email} berhasil disalin!`);
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(email).then(done).catch(() => { window.location.href = `mailto:${email}`; });
+      } else {
+        window.location.href = `mailto:${email}`;
+      }
     });
-  });
+  }
+
+  // Muncul perlahan saat masuk layar
+  const revealEls = document.querySelectorAll('[data-reveal]');
+  if (revealEls.length) {
+    if (prefersReducedMotion || !('IntersectionObserver' in window)) {
+      revealEls.forEach(el => el.classList.add('is-revealed'));
+    } else {
+      document.documentElement.classList.add('js-reveal');
+      const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const siblings = Array.from(entry.target.parentElement.children).filter(c => c.hasAttribute('data-reveal'));
+          const delay = Math.max(0, siblings.indexOf(entry.target)) * 80;
+          setTimeout(() => entry.target.classList.add('is-revealed'), delay);
+          revealObserver.unobserve(entry.target);
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+      revealEls.forEach(el => revealObserver.observe(el));
+    }
+  }
+
+  // Penunjuk kedalaman di sisi kanan layar
+  const realm = document.getElementById('undergroundRealm');
+  const depthGauge = document.getElementById('depthGauge');
+  const depthValue = document.getElementById('depthValue');
+  const depthFill = document.getElementById('depthFill');
+  const depthLabel = document.getElementById('depthLabel');
+  const layers = Array.from(document.querySelectorAll('.layer[data-depth]')).filter(l => !l.hidden);
+  if (realm && depthGauge && layers.length) {
+    const maxDepth = Math.max(...layers.map(l => +l.dataset.depth));
+    let ticking = false;
+    const updateDepth = () => {
+      ticking = false;
+      const r = realm.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const visible = r.top < vh * 0.6 && r.bottom > vh * 0.4;
+      depthGauge.classList.toggle('is-visible', visible);
+      if (!visible) return;
+      const line = vh * 0.45;
+      let current = null, next = null;
+      for (let i = 0; i < layers.length; i++) {
+        if (layers[i].getBoundingClientRect().top <= line) { current = layers[i]; next = layers[i + 1] || null; }
+      }
+      let depth = 0, label = 'Permukaan';
+      if (current) {
+        const d0 = +current.dataset.depth;
+        label = current.dataset.layer;
+        if (next) {
+          const a = current.getBoundingClientRect().top, b = next.getBoundingClientRect().top;
+          const t = Math.min(1, Math.max(0, (line - a) / (b - a)));
+          depth = d0 + (+next.dataset.depth - d0) * t;
+        } else depth = d0;
+      } else {
+        const t = Math.min(1, Math.max(0, (vh - r.top) / vh));
+        depth = (+layers[0].dataset.depth) * t;
+      }
+      depthValue.textContent = `−${Math.round(depth)} m`;
+      depthLabel.textContent = label;
+      depthFill.style.transform = `scaleY(${(depth / maxDepth).toFixed(3)})`;
+    };
+    window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(updateDepth); } }, { passive: true });
+    window.addEventListener('resize', updateDepth);
+    updateDepth();
+  }
 
   const setupMagnetic = (selector, strength = 0.25) => {
     if (window.matchMedia('(pointer: coarse)').matches) return;
@@ -1304,8 +1297,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   setupMagnetic('.btn-glass-primary', 0.22);
   setupMagnetic('.btn-glass-secondary', 0.22);
-  setupMagnetic('.cf-nav-btn', 0.35);
-  setupMagnetic('.contact-pill-card', 0.15);
 
   const setupTiltAndShine = (selector) => {
     if (window.matchMedia('(pointer: coarse)').matches) return;
@@ -1353,7 +1344,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
-  setupTiltAndShine('.exp-card');
   setupTiltAndShine('.cert-empty-card');
   setupTiltAndShine('.about-clean-content');
 
@@ -1376,11 +1366,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   addClickRipple('.btn-glass-primary');
   addClickRipple('.btn-glass-secondary');
-  addClickRipple('.contact-pill-card');
-  addClickRipple('.cf-nav-btn');
 
   const ensureVisibility = () => {
-    document.querySelectorAll('.exp-card, .contact-pill-card, .section-header-box, .social-contact-grid, .exp-grid').forEach((el) => {
+    document.querySelectorAll('.section-header-box').forEach((el) => {
       el.style.opacity = '1';
       el.style.visibility = 'visible';
     });
