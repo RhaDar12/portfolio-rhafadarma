@@ -1,6 +1,10 @@
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
+window.gsap = gsap;
+window.ScrollTrigger = ScrollTrigger;
 
-document.addEventListener('DOMContentLoaded', () => {
+export function initHero() {
   
   if (window.gsap && window.ScrollTrigger) {
     gsap.registerPlugin(ScrollTrigger);
@@ -703,127 +707,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 
-  const orbitWrap = document.getElementById('orbitSystem') || document.querySelector('.orbit-system-wrap');
-  const ringInner = document.getElementById('ringInner');
-  const ringOuter = document.getElementById('ringOuter');
-  const coreDefaultView = document.getElementById('coreDefaultView');
-  const coreHoverView = document.getElementById('coreHoverView');
-  const coreHoverImg = document.getElementById('coreHoverImg');
-  const coreHoverTitle = document.getElementById('coreHoverTitle');
-  const coreHoverSub = document.getElementById('coreHoverSub');
-  const orbitCore = document.getElementById('orbitCenterCore');
-
-  const techMeta = {
-    'flutter': { cat: 'Cross-Platform Framework', color: '#02569B' },
-    'dart': { cat: 'Client-Optimized Language', color: '#0175C2' },
-    'python': { cat: 'AI & Data Automation', color: '#3776AB' },
-    'javascript': { cat: 'Modern Web Engine', color: '#F7DF1E' },
-    'node.js': { cat: 'Backend & Server Runtime', color: '#339933' },
-    'sqlite': { cat: 'Lightweight SQL Database', color: '#003B57' },
-    'discord api': { cat: 'Bot & Gateway Integration', color: '#5865F2' },
-    'discord.js': { cat: 'Bot & Gateway Integration', color: '#5865F2' },
-    'git': { cat: 'Version Control System', color: '#F05032' },
-    'github': { cat: 'CI/CD & Collaboration', color: '#181717' },
-    'android studio': { cat: 'Mobile Development IDE', color: '#3DDC84' },
-    'react': { cat: 'Component UI Library', color: '#61DAFB' },
-    'electron': { cat: 'Cross-Platform Desktop Apps', color: '#47848F' },
-    'vs code': { cat: 'Primary Code Editor', color: '#007ACC' },
-    'figma': { cat: 'UI/UX Interface Design', color: '#F24E1E' },
-    'figma ui': { cat: 'UI/UX Interface Design', color: '#F24E1E' },
-    'html5': { cat: 'Semantic Web Structure', color: '#E34F26' },
-    'css3': { cat: 'Styling & Motion Graphics', color: '#1572B6' }
-  };
-
-  if (orbitWrap && ringInner && ringOuter && coreDefaultView && coreHoverView) {
-    const orbitItems = orbitWrap.querySelectorAll('.orbit-item');
-
-    orbitItems.forEach((item) => {
-      item.addEventListener('mouseenter', () => {
-        
-        const title = item.getAttribute('title') || item.querySelector('.orbit-tooltip')?.textContent || 'Tech';
-        const img = item.querySelector('img');
-        const meta = techMeta[title.toLowerCase().trim()] || { cat: 'Technology Stack', color: '#10b981' };
-
-        if (coreHoverImg && img) {
-          coreHoverImg.src = img.src;
-          coreHoverImg.alt = title;
-        }
-        if (coreHoverTitle) {
-          coreHoverTitle.textContent = title;
-        }
-        if (coreHoverSub) {
-          coreHoverSub.textContent = meta.cat;
-        }
-
-        if (orbitCore) orbitCore.classList.add('is-hovered');
-
-        if (window.gsap) {
-          gsap.to(coreDefaultView, {
-            opacity: 0,
-            scale: 0.8,
-            duration: 0.18,
-            overwrite: 'auto',
-            onComplete: () => {
-              coreDefaultView.style.display = 'none';
-              coreHoverView.style.display = 'flex';
-              gsap.fromTo(coreHoverView, 
-                { opacity: 0, scale: 0.82 }, 
-                { opacity: 1, scale: 1, duration: 0.25, ease: 'back.out(1.6)', overwrite: 'auto' }
-              );
-            }
-          });
-        } else {
-          coreDefaultView.style.display = 'none';
-          coreHoverView.style.display = 'flex';
-          coreHoverView.style.opacity = '1';
-        }
-      });
-
-      item.addEventListener('mouseleave', () => {
-        
-        if (orbitCore) orbitCore.classList.remove('is-hovered');
-
-        if (window.gsap) {
-          gsap.to(coreHoverView, {
-            opacity: 0,
-            scale: 0.82,
-            duration: 0.18,
-            overwrite: 'auto',
-            onComplete: () => {
-              coreHoverView.style.display = 'none';
-              coreDefaultView.style.display = 'flex';
-              gsap.fromTo(coreDefaultView, 
-                { opacity: 0, scale: 0.8 }, 
-                { opacity: 1, scale: 1, duration: 0.25, ease: 'power2.out', overwrite: 'auto' }
-              );
-            }
-          });
-        } else {
-          coreHoverView.style.display = 'none';
-          coreDefaultView.style.display = 'flex';
-          coreDefaultView.style.opacity = '1';
-        }
-      });
-    });
-  }
-
-  const eduAnimItems = document.querySelectorAll('.edu-animate');
-  if (eduAnimItems.length) {
-    const eduObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const delay = (parseInt(entry.target.dataset.eduIndex) || 0) * 160;
-          setTimeout(() => {
-            entry.target.classList.add('is-visible');
-          }, delay);
-          eduObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.15 });
-
-    eduAnimItems.forEach(el => eduObserver.observe(el));
-  }
-
   // Menu hamburger untuk layar HP
   const navMenuToggle = document.getElementById('navMenuToggle');
   const mobileMenu = document.getElementById('mobileMenu');
@@ -1033,7 +916,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (window.showToast) {
-        window.showToast(isSwapped ? 'Swapped: Mode Wajah Aktif 👤' : 'Swapped: Mode Armor Aktif ⚡');
+        window.showToast(isSwapped ? 'Mode wajah aktif' : 'Mode armor aktif');
       }
     };
 
@@ -1061,199 +944,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const skillName = chip.textContent.trim();
       if (window.showToast) {
-        window.showToast(`Keahlian: ${skillName} 🚀`);
+        window.showToast(`Keahlian: ${skillName}`);
       }
     });
   });
-
-  // ===== Lapisan Tanah: detail proyek, preview hover, salin email, reveal, depth gauge =====
-  const projectDetails = {
-    watched: {
-      title: 'Watched ✦ (ReviewIn)',
-      sub: 'Flutter · Dart · SQLite',
-      body: '<p>Aplikasi pencatat tontonan film dan serial berbasis Flutter dengan antarmuka gelap.</p><ul><li>Pencatatan film/serial dan rating pribadi.</li><li>Katalog personal yang tersimpan lokal di perangkat lewat SQLite (sqflite).</li><li>UI gelap modern yang nyaman dipakai lama.</li></ul>',
-      url: 'https://github.com/RhaDar12/watched'
-    },
-    roblox: {
-      title: 'Roblox Experience & Gamepass Bot',
-      sub: 'Discord.js · Node.js · Roblox API',
-      body: '<p>Bot Discord untuk komunitas pengembang Roblox yang menarik data langsung dari API resmi Roblox.</p><ul><li>Inspect Place ID dan Universe ID sebuah game.</li><li>Render avatar 3D dan info jumlah pemain aktif.</li><li>Katalog gamepass lengkap dengan auto-pagination.</li></ul>',
-      url: 'https://github.com/RhaDar12/roblox-discord-bot'
-    },
-    jenny: {
-      title: 'Jenny Tools — MCP Server',
-      sub: 'Python · MCP SDK · Automation',
-      body: '<p>Server Model Context Protocol (MCP) lokal berbasis Python (stdio) yang memberi agen AI akses ke komputer Windows.</p><ul><li>Otomasi browser, screenshot, dan OCR.</li><li>Manipulasi clipboard.</li><li>Integrasi GitHub dan Roblox Studio.</li></ul>',
-      url: 'https://github.com/RhaDar12/jenny-mcp-server'
-    },
-    aiagent: {
-      title: 'Ai-Agent-Tools',
-      sub: 'Shell · Python · Workflows',
-      body: '<p>Kumpulan perkakas dan skrip otomasi untuk mendukung alur kerja agen AI.</p><ul><li>Orkestrasi agen dan testing endpoint LLM.</li><li>Integrasi pipeline otomatis dan manajemen sistem.</li><li>Otomasi skrip harian di lingkungan Windows.</li></ul>',
-      url: 'https://github.com/RhaDar12/Ai-Agent-Tools'
-    }
-  };
-
-  const modalOverlay = document.getElementById('projectModal');
-  const modalCloseBtn = document.getElementById('modalCloseBtn');
-  const modalContentArea = document.getElementById('modalContentArea');
-  let modalReturnFocus = null;
-
-  const openProjectModal = (key, trigger) => {
-    const data = projectDetails[key];
-    if (!data || !modalOverlay || !modalContentArea) return;
-    modalContentArea.innerHTML = `
-      <p class="modal-kicker">Detail proyek</p>
-      <h3 id="projectModalTitle">${data.title}</h3>
-      <div class="modal-sub">${data.sub}</div>
-      ${data.body}
-      <a class="modal-gh" href="${data.url}" target="_blank" rel="noopener noreferrer">Buka di GitHub ↗</a>`;
-    modalReturnFocus = trigger || null;
-    modalOverlay.hidden = false;
-    requestAnimationFrame(() => {
-      modalOverlay.classList.add('is-active');
-      // tunggu overlay terlihat dulu, baru pindahkan fokus ke tombol tutup
-      setTimeout(() => { if (modalCloseBtn) modalCloseBtn.focus(); }, 60);
-    });
-    document.documentElement.style.overflow = 'hidden';
-  };
-
-  const closeModal = () => {
-    if (!modalOverlay || modalOverlay.hidden) return;
-    modalOverlay.classList.remove('is-active');
-    document.documentElement.style.overflow = '';
-    setTimeout(() => { modalOverlay.hidden = true; }, 250);
-    if (modalReturnFocus) modalReturnFocus.focus();
-  };
-
-  document.querySelectorAll('[data-open-project]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openProjectModal(btn.getAttribute('data-open-project'), btn);
-    });
-  });
-  if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeModal);
-  if (modalOverlay) {
-    modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
-  }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
-
-  // Preview kecil yang mengikuti kursor saat hover baris proyek (desktop saja)
-  const projPreview = document.getElementById('projPreview');
-  const ppIcon = document.getElementById('ppIcon');
-  const ppCat = document.getElementById('ppCat');
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  if (projPreview && finePointer) {
-    let px = 0, py = 0, tx = 0, ty = 0, rafId = null;
-    const follow = () => {
-      px += (tx - px) * 0.18; py += (ty - py) * 0.18;
-      projPreview.style.transform = `translate3d(${px}px, ${py}px, 0)`;
-      rafId = Math.abs(tx - px) + Math.abs(ty - py) > 0.5 ? requestAnimationFrame(follow) : null;
-    };
-    document.querySelectorAll('.proj-row').forEach((row) => {
-      row.addEventListener('mouseenter', (e) => {
-        if (ppIcon) { ppIcon.src = row.dataset.icon; }
-        if (ppCat) ppCat.textContent = row.dataset.cat || '';
-        projPreview.style.setProperty('--pp-accent', row.dataset.accent || '#a3e635');
-        tx = px = e.clientX + 28; ty = py = e.clientY - 90;
-        projPreview.style.transform = `translate3d(${px}px, ${py}px, 0)`;
-        projPreview.classList.add('is-visible');
-      });
-      row.addEventListener('mousemove', (e) => {
-        tx = e.clientX + 28; ty = e.clientY - 90;
-        if (!rafId) rafId = requestAnimationFrame(follow);
-      });
-      row.addEventListener('mouseleave', () => projPreview.classList.remove('is-visible'));
-    });
-  }
-
-  // Salin email + toast
-  const toast = document.getElementById('toastPopup');
-  const toastMessage = document.getElementById('toastMessage');
-  let toastTimer = null;
-  window.showToast = (msg) => {
-    if (!toast || !toastMessage) return;
-    toastMessage.textContent = msg;
-    toast.classList.add('is-visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 3000);
-  };
-  const copyEmailBtn = document.getElementById('copyEmailBtn');
-  if (copyEmailBtn) {
-    copyEmailBtn.addEventListener('click', () => {
-      const email = copyEmailBtn.dataset.email;
-      const done = () => window.showToast(`Email ${email} berhasil disalin!`);
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(email).then(done).catch(() => { window.location.href = `mailto:${email}`; });
-      } else {
-        window.location.href = `mailto:${email}`;
-      }
-    });
-  }
-
-  // Muncul perlahan saat masuk layar
-  const revealEls = document.querySelectorAll('[data-reveal]');
-  if (revealEls.length) {
-    if (prefersReducedMotion || !('IntersectionObserver' in window)) {
-      revealEls.forEach(el => el.classList.add('is-revealed'));
-    } else {
-      document.documentElement.classList.add('js-reveal');
-      const revealObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const siblings = Array.from(entry.target.parentElement.children).filter(c => c.hasAttribute('data-reveal'));
-          const delay = Math.max(0, siblings.indexOf(entry.target)) * 80;
-          setTimeout(() => entry.target.classList.add('is-revealed'), delay);
-          revealObserver.unobserve(entry.target);
-        });
-      }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-      revealEls.forEach(el => revealObserver.observe(el));
-    }
-  }
-
-  // Penunjuk kedalaman di sisi kanan layar
-  const realm = document.getElementById('undergroundRealm');
-  const depthGauge = document.getElementById('depthGauge');
-  const depthValue = document.getElementById('depthValue');
-  const depthFill = document.getElementById('depthFill');
-  const depthLabel = document.getElementById('depthLabel');
-  const layers = Array.from(document.querySelectorAll('.layer[data-depth]')).filter(l => !l.hidden);
-  if (realm && depthGauge && layers.length) {
-    const maxDepth = Math.max(...layers.map(l => +l.dataset.depth));
-    let ticking = false;
-    const updateDepth = () => {
-      ticking = false;
-      const r = realm.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const visible = r.top < vh * 0.6 && r.bottom > vh * 0.4;
-      depthGauge.classList.toggle('is-visible', visible);
-      if (!visible) return;
-      const line = vh * 0.45;
-      let current = null, next = null;
-      for (let i = 0; i < layers.length; i++) {
-        if (layers[i].getBoundingClientRect().top <= line) { current = layers[i]; next = layers[i + 1] || null; }
-      }
-      let depth = 0, label = 'Permukaan';
-      if (current) {
-        const d0 = +current.dataset.depth;
-        label = current.dataset.layer;
-        if (next) {
-          const a = current.getBoundingClientRect().top, b = next.getBoundingClientRect().top;
-          const t = Math.min(1, Math.max(0, (line - a) / (b - a)));
-          depth = d0 + (+next.dataset.depth - d0) * t;
-        } else depth = d0;
-      } else {
-        const t = Math.min(1, Math.max(0, (vh - r.top) / vh));
-        depth = (+layers[0].dataset.depth) * t;
-      }
-      depthValue.textContent = `−${Math.round(depth)} m`;
-      depthLabel.textContent = label;
-      depthFill.style.transform = `scaleY(${(depth / maxDepth).toFixed(3)})`;
-    };
-    window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(updateDepth); } }, { passive: true });
-    window.addEventListener('resize', updateDepth);
-    updateDepth();
-  }
 
   const setupMagnetic = (selector, strength = 0.25) => {
     if (window.matchMedia('(pointer: coarse)').matches) return;
@@ -1344,7 +1038,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
-  setupTiltAndShine('.cert-empty-card');
   setupTiltAndShine('.about-clean-content');
 
   const addClickRipple = (selector) => {
@@ -1367,12 +1060,4 @@ document.addEventListener('DOMContentLoaded', () => {
   addClickRipple('.btn-glass-primary');
   addClickRipple('.btn-glass-secondary');
 
-  const ensureVisibility = () => {
-    document.querySelectorAll('.section-header-box').forEach((el) => {
-      el.style.opacity = '1';
-      el.style.visibility = 'visible';
-    });
-  };
-  ensureVisibility();
-  window.addEventListener('resize', ensureVisibility);
-});
+}
